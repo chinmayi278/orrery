@@ -1,0 +1,1402 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>ORRERY — a living model of everything</title>
+<meta name="description" content="ORRERY: a cinematic journey from the cosmos to a living Earth. Built for the 3D Websites Hackathon." />
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@0,300;0,500;0,600;1,400&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#05070C;
+    --ink-2:#0A0E17;
+    --paper:#EDEFF5;
+    --paper-dim:rgba(237,239,245,0.62);
+    --paper-faint:rgba(237,239,245,0.32);
+    --gold:#E8B36C;
+    --teal:#5FD3C4;
+    --ember:#E8654A;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  html,body{ background:var(--ink); color:var(--paper); font-family:'Inter',sans-serif; overflow-x:hidden; }
+  ::selection{ background:var(--gold); color:var(--ink); }
+
+  #scene-canvas{ position:fixed; inset:0; width:100vw; height:100vh; display:block; z-index:0; }
+
+  main#content{ position:relative; z-index:2; opacity:0; transition:opacity 1s ease; }
+  main#content.visible{ opacity:1; }
+
+  .zone{ min-height:100vh; display:flex; align-items:center; padding:0 8vw; position:relative; }
+  .zone-0, .zone-5{ justify-content:center; text-align:center; flex-direction:column; }
+  .zone-1{ justify-content:flex-start; }
+  .zone-2{ justify-content:flex-end; }
+  .zone-3{ justify-content:flex-start; }
+  .zone-4{ justify-content:flex-end; }
+
+  .panel{ max-width:540px; opacity:0; transform:translateY(22px); transition:opacity 0.15s linear, transform 0.15s linear; will-change:opacity,transform; }
+  .zone-0 .panel, .zone-5 .panel{ max-width:620px; }
+
+  .eyebrow{
+    font-family:'Inter',sans-serif; font-weight:500; font-size:11px; letter-spacing:0.24em;
+    text-transform:uppercase; color:var(--gold); margin-bottom:20px; display:block;
+  }
+  .zone-2 .eyebrow{ color:var(--teal); }
+  .zone-4 .eyebrow{ color:var(--ember); }
+
+  h1.title{
+    font-family:'Fraunces',serif; font-weight:500; font-style:italic;
+    font-size:clamp(2.6rem, 7vw, 5.2rem); line-height:1.02; color:var(--paper); margin-bottom:24px;
+  }
+  h2.title{
+    font-family:'Fraunces',serif; font-weight:600; font-size:clamp(2rem, 4vw, 3.1rem);
+    line-height:1.08; margin-bottom:20px; color:var(--paper);
+  }
+  .zone-4 h2.title{ color:var(--ember); }
+
+  p.body-text{ font-weight:300; font-size:clamp(0.98rem,1.2vw,1.14rem); line-height:1.75; color:var(--paper-dim); max-width:48ch; }
+  .zone-0 p.body-text, .zone-5 p.body-text{ margin:0 auto; }
+
+  .time-block{ margin-top:30px; max-width:420px; }
+  .time-readout{ font-family:'Fraunces',serif; font-style:italic; font-size:1.5rem; color:var(--gold); margin-bottom:16px; }
+  .time-slider{ width:100%; -webkit-appearance:none; appearance:none; height:2px; background:rgba(237,239,245,0.25); outline:none; border-radius:2px; }
+  .time-slider::-webkit-slider-thumb{ -webkit-appearance:none; appearance:none; width:16px; height:16px; border-radius:50%; background:var(--gold); cursor:pointer; box-shadow:0 0 10px 2px rgba(232,179,108,0.6); }
+  .time-slider::-moz-range-thumb{ width:16px; height:16px; border-radius:50%; background:var(--gold); border:none; cursor:pointer; box-shadow:0 0 10px 2px rgba(232,179,108,0.6); }
+  .time-ticks{ display:flex; justify-content:space-between; margin-top:9px; font-size:10px; letter-spacing:0.05em; color:var(--paper-faint); }
+  .time-line{ margin-top:26px; font-family:'Fraunces',serif; font-style:italic; font-size:1.05rem; color:var(--paper-dim); }
+
+  .scroll-hint{ margin-top:60px; font-size:11px; letter-spacing:0.26em; color:var(--paper-faint); transition:opacity 0.4s ease; }
+  .scroll-hint span{ display:inline-block; animation:bob 1.8s ease-in-out infinite; }
+  @keyframes bob{ 0%,100%{transform:translateY(0);} 50%{transform:translateY(6px);} }
+
+  .hotspot-list{ display:flex; flex-wrap:wrap; gap:10px; margin-top:22px; }
+  .hotspot-chip{
+    font-size:11.5px; letter-spacing:0.04em; padding:6px 12px; border:1px solid rgba(95,211,196,0.4);
+    border-radius:100px; color:var(--teal);
+  }
+
+  .demo-note{ margin-top:18px; font-size:11px; letter-spacing:0.05em; color:var(--paper-faint); font-style:italic; }
+
+  .scenario-controls{ display:flex; gap:10px; margin-top:28px; flex-wrap:wrap; }
+  .scenario-btn{
+    font-family:'Inter',sans-serif; font-size:13px; letter-spacing:0.03em; padding:11px 18px;
+    background:transparent; border:1px solid rgba(237,239,245,0.28); color:var(--paper);
+    border-radius:3px; cursor:pointer; transition:all 0.25s ease;
+  }
+  .scenario-btn:hover{ border-color:var(--ember); }
+  .scenario-btn.active{ background:var(--ember); border-color:var(--ember); color:var(--ink); font-weight:500; }
+  .scenario-readout{ margin-top:16px; font-size:11px; letter-spacing:0.18em; color:var(--paper-faint); text-transform:uppercase; }
+  .scenario-line{ margin-top:26px; font-family:'Fraunces',serif; font-style:italic; font-size:1.1rem; color:var(--paper-dim); }
+
+  .tech-line{ margin-top:32px; font-size:11px; letter-spacing:0.2em; text-transform:uppercase; color:var(--paper-faint); }
+  .replay{
+    display:inline-block; margin-top:24px; font-size:13px; letter-spacing:0.1em; color:var(--gold);
+    text-decoration:none; border-bottom:1px solid rgba(232,179,108,0.4); padding-bottom:3px;
+    cursor:pointer; background:none; border-top:none; border-left:none; border-right:none;
+  }
+  .replay:hover{ opacity:0.7; }
+
+  /* ---------- Gate screen ---------- */
+  #gate{
+    position:fixed; inset:0; z-index:50; background:var(--ink);
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    text-align:center; transition:opacity 1.1s ease; gap:16px;
+  }
+  #gate .brand{ font-family:'Fraunces',serif; font-weight:500; font-style:italic; font-size:clamp(3rem,9vw,6rem); letter-spacing:0.01em; }
+  #gate .sub{ font-size:11px; letter-spacing:0.32em; color:var(--paper-dim); text-transform:uppercase; }
+  #gate .tag{ font-family:'Fraunces',serif; font-style:italic; font-weight:300; color:var(--paper-faint); font-size:15px; margin-top:6px; }
+  #enterBtn{
+    margin-top:38px; font-family:'Inter',sans-serif; font-size:12px; letter-spacing:0.22em;
+    background:transparent; border:1px solid rgba(237,239,245,0.4); color:var(--paper);
+    padding:15px 30px; cursor:pointer; transition:all 0.3s ease; opacity:0;
+  }
+  #enterBtn.show{ opacity:1; }
+  #enterBtn:hover{ border-color:var(--gold); color:var(--gold); }
+
+  /* ---------- HUD ---------- */
+  #hud{ position:fixed; inset:0; z-index:10; pointer-events:none; opacity:0; transition:opacity 1.2s ease; }
+  #hud.visible{ opacity:1; }
+
+  .hud-logo{ position:fixed; top:26px; left:28px; font-family:'Fraunces',serif; font-style:italic; font-size:15px; letter-spacing:0.05em; color:var(--paper-dim); }
+  .hud-scale{ position:fixed; top:26px; right:28px; text-align:right; font-size:10.5px; letter-spacing:0.2em; color:var(--paper-faint); text-transform:uppercase; }
+  .hud-scale b{ display:block; color:var(--gold); font-size:11px; letter-spacing:0.22em; margin-top:2px; }
+
+  .hud-nav{ position:fixed; left:28px; top:50%; transform:translateY(-50%); display:flex; flex-direction:column; gap:16px; pointer-events:auto; }
+  .nav-dot{ width:10px; height:10px; border-radius:50%; border:1px solid var(--paper-faint); background:transparent; cursor:pointer; padding:0; transition:all 0.3s ease; }
+  .nav-dot:hover{ border-color:var(--paper); }
+  .nav-dot.active{ background:var(--gold); border-color:var(--gold); box-shadow:0 0 10px 2px rgba(232,179,108,0.5); }
+
+  .hud-index{ position:fixed; bottom:26px; left:28px; font-size:10.5px; letter-spacing:0.18em; color:var(--paper-faint); }
+
+  .sound-toggle{
+    position:fixed; bottom:26px; right:150px; pointer-events:auto; background:none;
+    border:1px solid rgba(237,239,245,0.28); color:var(--paper-dim); font-size:10.5px; letter-spacing:0.14em;
+    padding:8px 13px; border-radius:100px; cursor:pointer; transition:all 0.25s ease;
+  }
+  .sound-toggle:hover{ border-color:var(--paper); color:var(--paper); }
+
+  .pilot-toggle{
+    position:fixed; bottom:26px; right:28px; pointer-events:auto; background:none;
+    border:1px solid rgba(232,179,108,0.4); color:var(--gold); font-size:10.5px; letter-spacing:0.14em;
+    padding:8px 13px; border-radius:100px; cursor:pointer; transition:all 0.25s ease;
+  }
+  .pilot-toggle:hover{ background:rgba(232,179,108,0.1); }
+  .pilot-toggle.active{ background:var(--gold); color:var(--ink); font-weight:600; }
+
+  /* ---------- Scale ruler ---------- */
+  .hud-ruler{ position:fixed; top:70px; right:28px; text-align:right; pointer-events:none; max-width:230px; }
+  .ruler-value{ font-family:'Fraunces',serif; font-style:italic; font-size:15px; color:var(--paper); line-height:1.3; transition:opacity 0.4s ease; }
+  .ruler-caption{ font-size:10px; letter-spacing:0.08em; color:var(--paper-faint); margin-top:2px; }
+  .ruler-track{ height:1px; background:rgba(237,239,245,0.15); margin-top:10px; position:relative; }
+  .ruler-marker{ position:absolute; top:-2px; width:5px; height:5px; border-radius:50%; background:var(--gold); transition:left 0.5s ease; box-shadow:0 0 6px 1px rgba(232,179,108,0.7); }
+
+  /* ---------- Pilot hint ---------- */
+  #pilotHint{
+    position:fixed; bottom:80px; left:50%; transform:translateX(-50%); z-index:15;
+    font-size:11px; letter-spacing:0.1em; color:var(--paper-dim); background:rgba(5,7,12,0.5);
+    padding:9px 18px; border-radius:100px; border:1px solid rgba(237,239,245,0.14);
+    opacity:0; transition:opacity 0.4s ease; pointer-events:none; text-align:center;
+  }
+  #pilotHint.show{ opacity:1; }
+
+  /* ---------- Info card ---------- */
+  #infoCard{
+    position:fixed; right:28px; bottom:110px; z-index:16; width:280px;
+    background:rgba(10,14,23,0.78); backdrop-filter:blur(6px); border:1px solid rgba(237,239,245,0.16);
+    border-radius:6px; padding:22px; opacity:0; transform:translateY(14px); pointer-events:none;
+    transition:all 0.4s ease;
+  }
+  #infoCard.show{ opacity:1; transform:translateY(0); pointer-events:auto; }
+  #infoCard .card-name{ font-family:'Fraunces',serif; font-style:italic; font-weight:500; font-size:22px; color:var(--paper); }
+  #infoCard .card-epithet{ font-size:10.5px; letter-spacing:0.16em; text-transform:uppercase; color:var(--gold); margin-top:3px; margin-bottom:12px; }
+  #infoCard .card-fact{ font-size:13px; line-height:1.6; color:var(--paper-dim); font-weight:300; }
+  #infoCard .card-distance{ font-size:10.5px; letter-spacing:0.06em; color:var(--paper-faint); margin-top:12px; }
+  #infoCard .card-actions{ display:flex; gap:10px; margin-top:16px; }
+  #infoCard button{
+    font-family:'Inter',sans-serif; font-size:11px; letter-spacing:0.06em; background:none; cursor:pointer;
+    border:1px solid rgba(237,239,245,0.24); color:var(--paper); padding:7px 12px; border-radius:4px; transition:all 0.2s ease;
+  }
+  #infoCard button:hover{ border-color:var(--gold); color:var(--gold); }
+
+  @media (max-width:760px){
+    .sound-toggle{ right:120px; }
+    .hud-ruler{ display:none; }
+    #infoCard{ right:16px; left:16px; width:auto; bottom:100px; }
+  }
+
+  /* ---------- Ask Orrery ---------- */
+  #askOrrery{ position:fixed; bottom:26px; right:28px; z-index:14; pointer-events:auto; opacity:0; transition:opacity 1.2s ease 0.3s; }
+  #askOrrery.visible{ opacity:1; }
+  .ask-toggle{
+    font-family:'Fraunces',serif; font-style:italic; font-size:13px; background:rgba(237,239,245,0.06);
+    border:1px solid rgba(237,239,245,0.2); color:var(--paper); padding:10px 16px; border-radius:100px; cursor:pointer;
+  }
+  .ask-panel{
+    display:none; flex-direction:column; position:absolute; bottom:52px; right:0; width:310px; height:420px;
+    background:rgba(8,11,18,0.94); backdrop-filter:blur(8px); border:1px solid rgba(237,239,245,0.14);
+    border-radius:12px; overflow:hidden; box-shadow:0 20px 60px rgba(0,0,0,0.5);
+  }
+  .ask-panel.open{ display:flex; }
+  .ask-header{
+    display:flex; align-items:center; justify-content:space-between; padding:14px 16px;
+    border-bottom:1px solid rgba(237,239,245,0.1); font-family:'Fraunces',serif; font-style:italic; font-size:14px; color:var(--gold);
+  }
+  .ask-header .ask-sub{ display:block; font-family:'Inter',sans-serif; font-style:normal; font-size:9.5px; letter-spacing:0.06em; color:var(--paper-faint); margin-top:2px; }
+  .ask-close{ background:none; border:none; color:var(--paper-faint); font-size:18px; cursor:pointer; line-height:1; padding:2px 6px; }
+  .ask-close:hover{ color:var(--paper); }
+
+  .ask-log{ flex:1; overflow-y:auto; padding:12px 14px; display:flex; flex-direction:column; gap:8px; }
+  .ask-line{ font-size:12.5px; padding:9px 12px; border-radius:10px; background:rgba(237,239,245,0.06); color:var(--paper-dim);
+    line-height:1.5; opacity:0; transform:translateY(6px); transition:all 0.35s ease; max-width:88%; align-self:flex-start; }
+  .ask-line.show{ opacity:1; transform:translateY(0); }
+  .ask-line.user{ background:rgba(232,179,108,0.14); color:var(--paper); align-self:flex-end; }
+  .ask-line.typing{ display:flex; gap:4px; align-items:center; padding:11px 14px; }
+  .ask-line.typing span{ width:5px; height:5px; border-radius:50%; background:var(--paper-faint); animation:typingBounce 1.1s infinite ease-in-out; }
+  .ask-line.typing span:nth-child(2){ animation-delay:0.15s; }
+  .ask-line.typing span:nth-child(3){ animation-delay:0.3s; }
+  @keyframes typingBounce{ 0%,60%,100%{ transform:translateY(0); opacity:0.5; } 30%{ transform:translateY(-3px); opacity:1; } }
+
+  .ask-suggestions{ display:flex; flex-wrap:wrap; gap:6px; padding:0 14px 10px; }
+  .chip{ font-size:10.5px; background:transparent; border:1px solid rgba(95,211,196,0.35); color:var(--teal); padding:6px 11px; border-radius:100px; cursor:pointer; transition:all 0.2s ease; }
+  .chip:hover{ background:rgba(95,211,196,0.1); }
+
+  .ask-input-row{ display:flex; gap:8px; padding:12px 14px; border-top:1px solid rgba(237,239,245,0.1); }
+  .ask-input-row input{
+    flex:1; background:rgba(237,239,245,0.06); border:1px solid rgba(237,239,245,0.16); border-radius:100px;
+    padding:9px 14px; color:var(--paper); font-family:'Inter',sans-serif; font-size:12.5px; outline:none;
+  }
+  .ask-input-row input:focus{ border-color:var(--gold); }
+  .ask-input-row input::placeholder{ color:var(--paper-faint); }
+  .ask-send{
+    width:34px; height:34px; border-radius:50%; background:var(--gold); border:none; color:var(--ink);
+    font-size:15px; cursor:pointer; flex-shrink:0; transition:opacity 0.2s ease;
+  }
+  .ask-send:hover{ opacity:0.85; }
+
+  /* ---------- Toast (easter egg) ---------- */
+  #toast{
+    position:fixed; bottom:70px; left:50%; transform:translateX(-50%) translateY(10px);
+    background:rgba(237,239,245,0.08); border:1px solid rgba(237,239,245,0.2);
+    padding:12px 20px; border-radius:100px; font-size:12.5px; letter-spacing:0.03em;
+    color:var(--paper); z-index:20; opacity:0; transition:all 0.5s ease; pointer-events:none;
+  }
+  #toast.show{ opacity:1; transform:translateX(-50%) translateY(0); }
+
+  /* ---------- Loader ---------- */
+  #loader{ position:fixed; inset:0; background:var(--ink); z-index:100; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; transition:opacity 0.8s ease; }
+  .loader-brand{ font-family:'Fraunces',serif; font-style:italic; font-size:22px; margin-bottom:8px; }
+  .loader-item{ font-size:10.5px; letter-spacing:0.24em; color:var(--paper-faint); text-transform:uppercase; display:flex; gap:10px; align-items:center; width:220px; justify-content:space-between; }
+  .loader-item .mark{ color:var(--teal); opacity:0; transition:opacity 0.3s ease; }
+  .loader-item.done .mark{ opacity:1; }
+
+  /* ---------- Cinematic overlay ---------- */
+  #vignette{ position:fixed; inset:0; z-index:1; pointer-events:none; background:radial-gradient(ellipse at center, transparent 42%, rgba(5,7,12,0.62) 100%); }
+  #grain{ position:fixed; inset:0; z-index:1; pointer-events:none; opacity:0.045; mix-blend-mode:overlay;
+    background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>"); }
+
+  /* ---------- Custom cursor ---------- */
+  #cursorRing{ position:fixed; top:0; left:0; width:26px; height:26px; border:1px solid rgba(237,239,245,0.55);
+    border-radius:50%; pointer-events:none; z-index:60; transform:translate(-50%,-50%); transition:width 0.2s ease, height 0.2s ease, border-color 0.2s ease, opacity 0.2s ease; opacity:0; }
+  #cursorRing.active{ opacity:1; }
+  #cursorRing.hoverable{ width:46px; height:46px; border-color:var(--gold); }
+  body.custom-cursor, body.custom-cursor *{ cursor:none !important; }
+  body.custom-cursor input, body.custom-cursor textarea{ cursor:text !important; }
+
+  /* ---------- Planet tooltip ---------- */
+  #planetTooltip{ position:fixed; top:0; left:0; z-index:15; pointer-events:none; transform:translate(-50%,-130%);
+    background:rgba(10,14,23,0.85); border:1px solid rgba(232,179,108,0.35); padding:10px 14px; border-radius:6px;
+    opacity:0; transition:opacity 0.2s ease; max-width:220px; }
+  #planetTooltip.show{ opacity:1; }
+  #planetTooltip .pt-name{ font-family:'Fraunces',serif; font-style:italic; font-size:14px; color:var(--gold); margin-bottom:3px; }
+  #planetTooltip .pt-fact{ font-size:11.5px; color:var(--paper-dim); line-height:1.4; }
+  #planetTooltip .pt-cta{ font-size:9.5px; letter-spacing:0.14em; text-transform:uppercase; color:var(--teal); margin-top:6px; }
+
+  /* ---------- Field Notes ---------- */
+  #fieldNotes{ position:fixed; bottom:70px; left:28px; z-index:11; pointer-events:auto; display:flex; flex-direction:column; align-items:flex-start; gap:10px; opacity:0; transition:opacity 1.2s ease 0.3s; }
+  #fieldNotes.visible{ opacity:1; }
+  .fn-toggle{ font-family:'Inter',sans-serif; font-size:11px; letter-spacing:0.1em; background:rgba(237,239,245,0.06);
+    border:1px solid rgba(237,239,245,0.2); color:var(--paper); padding:9px 14px; border-radius:100px; cursor:pointer; }
+  .fn-panel{ display:none; background:rgba(10,14,23,0.92); border:1px solid rgba(237,239,245,0.15);
+    border-radius:8px; padding:14px 16px; width:250px; max-height:280px; overflow-y:auto; }
+  .fn-panel.open{ display:block; }
+  .fn-item{ font-size:11.5px; padding:6px 0; border-bottom:1px solid rgba(237,239,245,0.08); color:var(--paper-faint); }
+  .fn-item:last-child{ border-bottom:none; }
+  .fn-item.unlocked{ color:var(--paper); }
+  .fn-item .fn-title{ font-weight:500; }
+  .fn-item .fn-note{ display:block; font-size:10.5px; color:var(--paper-dim); margin-top:1px; }
+
+  @media (prefers-reduced-motion: reduce){ .scroll-hint span{ animation:none; } }
+
+  @media (max-width:760px){
+    .zone{ padding:0 7vw; }
+    .hud-nav{ left:16px; gap:12px; }
+    .hud-logo{ top:18px; left:18px; font-size:13px; }
+    .hud-scale{ top:18px; right:18px; }
+    #askOrrery{ right:16px; bottom:20px; }
+    .ask-panel{ width:calc(100vw - 32px); height:380px; right:0; }
+    #fieldNotes{ left:16px; bottom:64px; }
+    .fn-panel{ width:210px; }
+    .hud-index{ display:none; }
+  }
+</style>
+</head>
+<body>
+
+<div id="loader">
+  <div class="loader-brand">ORRERY</div>
+  <div class="loader-item" id="li0"><span>Cosmos</span><span class="mark">✓</span></div>
+  <div class="loader-item" id="li1"><span>Solar System</span><span class="mark">✓</span></div>
+  <div class="loader-item" id="li2"><span>Earth</span><span class="mark">✓</span></div>
+  <div class="loader-item" id="li3"><span>Life</span><span class="mark">✓</span></div>
+</div>
+
+<div id="gate">
+  <div class="brand">ORRERY</div>
+  <div class="sub">A Living Model of Everything</div>
+  <div class="tag">From the infinite, to the living.</div>
+  <button id="enterBtn">ENTER THE JOURNEY →</button>
+</div>
+
+<canvas id="scene-canvas"></canvas>
+<div id="vignette"></div>
+<div id="grain"></div>
+<div id="cursorRing"></div>
+<div id="planetTooltip">
+  <div class="pt-name" id="ptName"></div>
+  <div class="pt-fact" id="ptFact"></div>
+  <div class="pt-cta">Click to fly by</div>
+</div>
+
+<div id="hud">
+  <div class="hud-logo">Orrery</div>
+  <div class="hud-scale">Scale<b id="scaleLabel">Cosmic</b></div>
+  <div class="hud-nav" id="hudNav">
+    <button class="nav-dot" data-i="0" aria-label="Solar System"></button>
+    <button class="nav-dot" data-i="1" aria-label="Home"></button>
+    <button class="nav-dot" data-i="2" aria-label="Life"></button>
+    <button class="nav-dot" data-i="3" aria-label="Time"></button>
+    <button class="nav-dot" data-i="4" aria-label="What If"></button>
+    <button class="nav-dot" data-i="5" aria-label="Reflection"></button>
+  </div>
+  <div class="hud-index" id="hudIndex">SYSTEM</div>
+  <div class="hud-ruler" id="hudRuler">
+    <div class="ruler-value" id="rulerValue">150,000,000 km</div>
+    <div class="ruler-caption" id="rulerCaption">Earth to Sun</div>
+    <div class="ruler-track"><div class="ruler-marker" id="rulerMarker" style="left:0%;"></div></div>
+  </div>
+  <button class="sound-toggle" id="soundToggle">SOUND · OFF</button>
+  <button class="pilot-toggle" id="pilotToggle">✦ PILOT MODE</button>
+</div>
+
+<div id="pilotHint">WASD to fly · move mouse to steer · click a planet to inspect it · ESC to return</div>
+
+<div id="infoCard">
+  <div class="card-name" id="cardName">—</div>
+  <div class="card-epithet" id="cardEpithet">—</div>
+  <div class="card-fact" id="cardFact">—</div>
+  <div class="card-distance" id="cardDistance">—</div>
+  <div class="card-actions">
+    <button id="cardClose">Close</button>
+    <button id="cardReturn">← Return to journey</button>
+  </div>
+</div>
+
+<div id="fieldNotes">
+  <div class="fn-panel" id="fnPanel"></div>
+  <button class="fn-toggle" id="fnToggle">Field Notes · <span id="fnCount">0/10</span></button>
+</div>
+
+<div id="askOrrery">
+  <div class="ask-panel" id="askPanel">
+    <div class="ask-header">
+      <span>✦ Ask Orrery<span class="ask-sub">A scripted guide — not a live AI</span></span>
+      <button class="ask-close" id="askClose" aria-label="Close">×</button>
+    </div>
+    <div class="ask-log" id="askLog"></div>
+    <div class="ask-suggestions" id="askSuggestions">
+      <button class="chip" data-q="What is Orrery?">What is Orrery?</button>
+      <button class="chip" data-q="What tech was used?">Tech used?</button>
+      <button class="chip" data-q="Show me biodiversity">Biodiversity</button>
+      <button class="chip" data-q="How do I use Pilot Mode?">Pilot Mode?</button>
+      <button class="chip" data-q="How big is the universe?">Universe?</button>
+      <button class="chip" data-q="Are there any secrets?">Secrets?</button>
+    </div>
+    <form class="ask-input-row" id="askForm">
+      <input type="text" id="askInput" placeholder="Ask about this project…" autocomplete="off" maxlength="140">
+      <button type="submit" class="ask-send" aria-label="Send">→</button>
+    </form>
+  </div>
+  <button class="ask-toggle" id="askToggle">✦ Ask Orrery</button>
+</div>
+
+<div id="toast"></div>
+
+<main id="content">
+
+  <section class="zone zone-0" id="zone-0">
+    <div class="panel">
+      <span class="eyebrow">Scale — Cosmic</span>
+      <h1 class="title">Nine points of light, one shared orbit.</h1>
+      <p class="body-text">Before there was a home, there was only distance. Scroll to close it.</p>
+      <div class="scroll-hint" id="scrollHint"><span>SCROLL TO BEGIN ↓</span></div>
+    </div>
+  </section>
+
+  <section class="zone zone-1" id="zone-1">
+    <div class="panel">
+      <span class="eyebrow">Scale — Planetary</span>
+      <h2 class="title">HOME</h2>
+      <p class="body-text">Of everything the light has touched, only one place has ever answered back. Its surface remembers what it has been through, and its edges glow with something the other planets don't have.</p>
+    </div>
+  </section>
+
+  <section class="zone zone-2" id="zone-2">
+    <div class="panel">
+      <span class="eyebrow">Scale — Biological · stylized demo visualization</span>
+      <h2 class="title">Earth is not scenery. It's alive.</h2>
+      <p class="body-text">Every glowing cluster below represents a place life gathers densely — illustrative, not tied to live data, but drawn in the true spirit of where biodiversity concentrates on the real planet.</p>
+      <div class="hotspot-list">
+        <span class="hotspot-chip">Amazon Basin</span>
+        <span class="hotspot-chip">Congo Basin</span>
+        <span class="hotspot-chip">Coral Triangle</span>
+        <span class="hotspot-chip">Boreal Belt</span>
+        <span class="hotspot-chip">Great Barrier Reef</span>
+        <span class="hotspot-chip">Sundaland</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="zone zone-3" id="zone-3">
+    <div class="panel">
+      <span class="eyebrow">Scale — Temporal · stylized demo visualization</span>
+      <h2 class="title">Time leaves fingerprints on a planet.</h2>
+      <p class="body-text">Drag through four decades. This is a conceptual sketch of change over time, drawn to feel true — not measured climate data.</p>
+      <div class="time-block">
+        <div class="time-readout" id="yearReadout">2026</div>
+        <input type="range" class="time-slider" id="yearSlider" min="0" max="5" step="1" value="5" aria-label="Year">
+        <div class="time-ticks"><span>1980</span><span>1990</span><span>2000</span><span>2010</span><span>2020</span><span>2026</span></div>
+      </div>
+      <div class="time-line">The past doesn't announce itself. It just quietly becomes the baseline.</div>
+    </div>
+  </section>
+
+  <section class="zone zone-4" id="zone-4">
+    <div class="panel">
+      <span class="eyebrow">Scenario — conceptual, not predictive</span>
+      <h2 class="title">WHAT IF?</h2>
+      <p class="body-text">Choose a warmer world. Watch the color drain from what's easiest to lose first, and how the living network thins before anything else changes.</p>
+      <div class="scenario-controls" id="scenarioControls">
+        <button class="scenario-btn active" data-severity="0">Present day</button>
+        <button class="scenario-btn" data-severity="0.35">+1.5°C</button>
+        <button class="scenario-btn" data-severity="0.65">+2°C</button>
+        <button class="scenario-btn" data-severity="1">+3°C</button>
+      </div>
+      <div class="scenario-readout" id="scenarioReadout">CURRENT SCENARIO — PRESENT DAY</div>
+      <div class="scenario-line">The future is not a destination. It is a direction.</div>
+    </div>
+  </section>
+
+  <section class="zone zone-5" id="zone-5">
+    <div class="panel">
+      <span class="eyebrow">Scale — Cosmic</span>
+      <h2 class="title">We are tiny. It is alive.</h2>
+      <p class="body-text">Orrery was built for the 3D Websites Hackathon — an attempt to make distance feel like intimacy, and a browser tab feel, for a moment, like a window.</p>
+      <div class="tech-line">Three.js · Custom GLSL Shaders · WebGL · Fraunces · Inter</div>
+      <button class="replay" id="replayBtn">↑ Begin again</button>
+    </div>
+  </section>
+
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function(){
+
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // ================= Loader =================
+  const loaderItems = ['li0','li1','li2','li3'];
+  loaderItems.forEach((id, i)=>{
+    setTimeout(()=> document.getElementById(id).classList.add('done'), 280*(i+1));
+  });
+
+  function finishLoading(){
+    const loader = document.getElementById('loader');
+    loader.style.opacity = '0';
+    setTimeout(()=>{
+      loader.remove();
+      document.getElementById('enterBtn').classList.add('show');
+    }, 750);
+  }
+  window.addEventListener('load', ()=>{
+    setTimeout(finishLoading, 1500);
+  });
+  // fallback in case 'load' already fired
+  setTimeout(()=>{ if(document.getElementById('loader')) finishLoading(); }, 3500);
+
+  // ================= Three.js core =================
+  const canvas = document.getElementById('scene-canvas');
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias:true, alpha:false });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+
+  const INK = 0x05070C;
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(INK);
+  scene.fog = new THREE.Fog(INK, 60, 250);
+
+  const camera = new THREE.PerspectiveCamera(50, window.innerWidth/window.innerHeight, 0.1, 500);
+  camera.position.set(0, 60, 260);
+
+  scene.add(new THREE.AmbientLight(0x223047, 0.9));
+  const sunLight = new THREE.PointLight(0xfff2d8, 3.2, 400);
+  sunLight.position.set(0,0,0);
+  scene.add(sunLight);
+
+  // ================= Starfield =================
+  (function starfield(){
+    const COUNT = 4200;
+    const positions = new Float32Array(COUNT*3);
+    const colors = new Float32Array(COUNT*3);
+    const cGold = new THREE.Color(0xE8B36C);
+    const cTeal = new THREE.Color(0x5FD3C4);
+    const cWhite = new THREE.Color(0xEDEFF5);
+    for(let i=0;i<COUNT;i++){
+      positions[i*3]   = (Math.random()-0.5)*320;
+      positions[i*3+1] = (Math.random()-0.5)*180;
+      positions[i*3+2] = (Math.random()-0.5)*320;
+      const r = Math.random();
+      const col = r<0.06?cGold:(r<0.12?cTeal:cWhite);
+      colors[i*3]=col.r; colors[i*3+1]=col.g; colors[i*3+2]=col.b;
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions,3));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(colors,3));
+    const mat = new THREE.PointsMaterial({ size:0.5, vertexColors:true, transparent:true, opacity:0.85, sizeAttenuation:true });
+    scene.add(new THREE.Points(geo, mat));
+  })();
+
+  // ================= Sun =================
+  const sunGroup = new THREE.Group();
+  scene.add(sunGroup);
+  const sunCore = new THREE.Mesh(
+    new THREE.SphereGeometry(4, 32, 32),
+    new THREE.MeshBasicMaterial({ color:0xfff2d8 })
+  );
+  sunGroup.add(sunCore);
+  [5.2, 6.6].forEach((r,i)=>{
+    sunGroup.add(new THREE.Mesh(
+      new THREE.SphereGeometry(r,24,24),
+      new THREE.MeshBasicMaterial({ color:0xE8B36C, transparent:true, opacity:0.08-i*0.02, blending:THREE.AdditiveBlending, depthWrite:false })
+    ));
+  });
+
+  // ================= Simple planets =================
+  const planetDefs = [
+    { name:'Mercury', epithet:'The Quick One', fact:"A year that lasts 88 days, and a day that lasts longer than that.", distance:'≈ 57,900,000 km from the Sun', r:0.35, orbit:7,    color:0x9c8f7c, speed:0.9 },
+    { name:'Venus',   epithet:'The Twin', fact:"Nearly Earth's size, wrapped in a furnace of a sky.", distance:'≈ 108,200,000 km from the Sun', r:0.55, orbit:9.5,  color:0xd8b877, speed:0.7 },
+    { name:'Mars',    epithet:'The Red One', fact:"Rust-colored dust, and the tallest volcano in the solar system.", distance:'≈ 227,900,000 km from the Sun', r:0.42, orbit:15,   color:0xb5502f, speed:0.45 },
+    { name:'Jupiter', epithet:'The Giant', fact:"A storm three Earths wide has been spinning here for centuries.", distance:'≈ 778,500,000 km from the Sun', r:2.1,  orbit:20.5, color:0xC9A27A, speed:0.18 },
+    { name:'Saturn',  epithet:'The Ringed One', fact:"Made mostly of the same stuff as soap bubbles: ice and rock.", distance:'≈ 1,434,000,000 km from the Sun', r:1.8,  orbit:25.5, color:0xE0C79A, speed:0.13, ring:true },
+    { name:'Uranus',  epithet:'The Tilted One', fact:"It spins on its side, like a wheel rolling through the dark.", distance:'≈ 2,871,000,000 km from the Sun', r:1.05, orbit:29.5, color:0x9FD8D3, speed:0.09 },
+    { name:'Neptune', epithet:'The Far One', fact:"Winds here reach 2,100 km/h — the fastest in the solar system.", distance:'≈ 4,495,000,000 km from the Sun', r:1.0,  orbit:32.5, color:0x5F82C9, speed:0.07 },
+  ];
+  const planetPivots = [];
+  const clickableObjects = [];
+  planetDefs.forEach(def=>{
+    const pivot = new THREE.Group();
+    pivot.rotation.y = Math.random()*Math.PI*2;
+    scene.add(pivot);
+    const mesh = new THREE.Mesh(
+      new THREE.SphereGeometry(def.r, 24, 24),
+      new THREE.MeshPhongMaterial({ color:def.color, shininess:12 })
+    );
+    mesh.position.set(def.orbit, 0, 0);
+    mesh.userData = { name:def.name, epithet:def.epithet, fact:def.fact, distance:def.distance, viewDist: def.r*4.5 + 1.5 };
+    pivot.add(mesh);
+    clickableObjects.push(mesh);
+    if(def.ring){
+      const ring = new THREE.Mesh(
+        new THREE.RingGeometry(def.r*1.4, def.r*2.3, 64),
+        new THREE.MeshBasicMaterial({ color:0xC9B08C, side:THREE.DoubleSide, transparent:true, opacity:0.55 })
+      );
+      ring.rotation.x = Math.PI/2.3;
+      mesh.add(ring);
+    }
+    const orbitLine = new THREE.Mesh(
+      new THREE.RingGeometry(def.orbit-0.03, def.orbit+0.03, 128),
+      new THREE.MeshBasicMaterial({ color:0xEDEFF5, transparent:true, opacity:0.08, side:THREE.DoubleSide })
+    );
+    orbitLine.rotation.x = Math.PI/2;
+    scene.add(orbitLine);
+    planetPivots.push({ pivot, speed:def.speed });
+  });
+
+  // ================= Earth (signature shader) =================
+  const EARTH_R = 1.6;
+  const earthPivot = new THREE.Group();
+  earthPivot.rotation.y = 1.1;
+  scene.add(earthPivot);
+
+  const earthUniforms = {
+    uSunDir: { value: new THREE.Vector3(1,0,0) },
+    uSeverity: { value: 0 },
+    uLightsThreshold: { value: 0.965 },
+  };
+  const earthMaterial = new THREE.ShaderMaterial({
+    uniforms: earthUniforms,
+    vertexShader: `
+      varying vec3 vNormal;
+      varying vec3 vPos;
+      void main(){
+        vNormal = normalize(normalMatrix * normal);
+        vPos = (modelMatrix * vec4(position,1.0)).xyz;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0);
+      }
+    `,
+    fragmentShader: `
+      varying vec3 vNormal;
+      varying vec3 vPos;
+      uniform vec3 uSunDir;
+      uniform float uSeverity;
+      uniform float uLightsThreshold;
+
+      float hash(vec3 p){
+        p = fract(p*0.3183099 + 0.1);
+        p *= 17.0;
+        return fract(p.x*p.y*p.z*(p.x+p.y+p.z));
+      }
+      float vnoise(vec3 x){
+        vec3 i = floor(x); vec3 f = fract(x);
+        f = f*f*(3.0-2.0*f);
+        return mix(
+          mix(mix(hash(i+vec3(0,0,0)),hash(i+vec3(1,0,0)),f.x),
+              mix(hash(i+vec3(0,1,0)),hash(i+vec3(1,1,0)),f.x), f.y),
+          mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x),
+              mix(hash(i+vec3(0,1,1)),hash(i+vec3(1,1,1)),f.x), f.y), f.z);
+      }
+      float fbm(vec3 p){
+        float v=0.0; float amp=0.5;
+        for(int i=0;i<5;i++){ v += amp*vnoise(p); p *= 2.02; amp *= 0.5; }
+        return v;
+      }
+
+      void main(){
+        vec3 n = normalize(vNormal);
+        float land = smoothstep(0.5, 0.56, fbm(vPos*1.6 + 4.0));
+
+        vec3 oceanDeep = vec3(0.02,0.18,0.34);
+        vec3 oceanPale = vec3(0.42,0.58,0.56);
+        vec3 ocean = mix(oceanDeep, oceanPale, uSeverity);
+
+        vec3 landGreen = vec3(0.15,0.30,0.14);
+        vec3 landDry = vec3(0.52,0.40,0.20);
+        vec3 landCol = mix(landGreen, landDry, uSeverity);
+        landCol += 0.06*fbm(vPos*4.0);
+
+        vec3 base = mix(ocean, landCol, land);
+
+        float diff = clamp(dot(n, normalize(uSunDir)), 0.0, 1.0);
+        float night = 1.0 - smoothstep(0.0, 0.15, diff);
+        float lights = land * night * step(uLightsThreshold, hash(floor(vPos*40.0)));
+        vec3 lightGlow = lights * vec3(1.0,0.85,0.5) * 1.1;
+
+        vec3 color = base * (0.14 + 0.86*diff) + lightGlow;
+        gl_FragColor = vec4(color, 1.0);
+      }
+    `
+  });
+  const earthMesh = new THREE.Mesh(new THREE.SphereGeometry(EARTH_R, 64, 64), earthMaterial);
+  earthMesh.position.set(12, 0, 0);
+  earthPivot.add(earthMesh);
+
+  // clouds
+  const cloudUniforms = { uTime: { value: 0 } };
+  const cloudMaterial = new THREE.ShaderMaterial({
+    uniforms: cloudUniforms,
+    transparent: true,
+    depthWrite: false,
+    vertexShader: `
+      varying vec3 vPos;
+      void main(){
+        vPos = position;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0);
+      }
+    `,
+    fragmentShader: `
+      varying vec3 vPos;
+      uniform float uTime;
+      float hash(vec3 p){ p=fract(p*0.3183099+0.1); p*=17.0; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
+      float vnoise(vec3 x){
+        vec3 i=floor(x); vec3 f=fract(x); f=f*f*(3.0-2.0*f);
+        return mix(mix(mix(hash(i+vec3(0,0,0)),hash(i+vec3(1,0,0)),f.x),mix(hash(i+vec3(0,1,0)),hash(i+vec3(1,1,0)),f.x),f.y),
+                    mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x),mix(hash(i+vec3(0,1,1)),hash(i+vec3(1,1,1)),f.x),f.y), f.z);
+      }
+      float fbm(vec3 p){ float v=0.0; float amp=0.5; for(int i=0;i<4;i++){ v+=amp*vnoise(p); p*=2.1; amp*=0.5; } return v; }
+      void main(){
+        vec3 p = vPos*2.2 + vec3(uTime*0.012, 0.0, uTime*0.006);
+        float n = fbm(p);
+        float alpha = smoothstep(0.56, 0.72, n) * 0.5;
+        gl_FragColor = vec4(1.0,1.0,1.0, alpha);
+      }
+    `
+  });
+  const cloudMesh = new THREE.Mesh(new THREE.SphereGeometry(EARTH_R*1.015, 48, 48), cloudMaterial);
+  earthMesh.add(cloudMesh);
+
+  // atmosphere (fresnel)
+  const atmoMaterial = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    side: THREE.BackSide,
+    vertexShader: `
+      varying vec3 vNormal;
+      void main(){
+        vNormal = normalize(normalMatrix * normal);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0);
+      }
+    `,
+    fragmentShader: `
+      varying vec3 vNormal;
+      void main(){
+        float fres = pow(1.0 - abs(vNormal.z), 3.0);
+        gl_FragColor = vec4(0.37,0.83,0.77, fres*0.9);
+      }
+    `
+  });
+  const atmoMesh = new THREE.Mesh(new THREE.SphereGeometry(EARTH_R*1.09, 48, 48), atmoMaterial);
+  earthMesh.add(atmoMesh);
+
+  // ---- hotspots (biodiversity, demo/stylized) ----
+  function latLongToVec3(lat, lon, radius){
+    const phi = (90-lat) * (Math.PI/180);
+    const theta = (lon+180) * (Math.PI/180);
+    return new THREE.Vector3(
+      -(radius*Math.sin(phi)*Math.cos(theta)),
+      radius*Math.cos(phi),
+      radius*Math.sin(phi)*Math.sin(theta)
+    );
+  }
+  const hotspotCenters = [
+    {lat:-3, lon:-60}, {lat:0, lon:20}, {lat:-2, lon:120},
+    {lat:60, lon:-100}, {lat:-18, lon:147}, {lat:2, lon:105}
+  ];
+  const hotspotPositions = [];
+  hotspotCenters.forEach(c=>{
+    for(let i=0;i<34;i++){
+      const jLat = c.lat + (Math.random()-0.5)*14;
+      const jLon = c.lon + (Math.random()-0.5)*14;
+      hotspotPositions.push(latLongToVec3(jLat, jLon, EARTH_R*1.02));
+    }
+  });
+  const hotspotArr = new Float32Array(hotspotPositions.length*3);
+  hotspotPositions.forEach((v,i)=>{ hotspotArr[i*3]=v.x; hotspotArr[i*3+1]=v.y; hotspotArr[i*3+2]=v.z; });
+  const hotspotGeo = new THREE.BufferGeometry();
+  hotspotGeo.setAttribute('position', new THREE.Float32BufferAttribute(hotspotArr,3));
+  const hotspotMaterial = new THREE.PointsMaterial({ color:0x5FD3C4, size:0.05, transparent:true, opacity:0.9 });
+  const hotspotPoints = new THREE.Points(hotspotGeo, hotspotMaterial);
+  earthMesh.add(hotspotPoints);
+
+  // connecting lines between nearby hotspot points (living network)
+  const lineVerts = [];
+  for(let i=0;i<hotspotPositions.length;i++){
+    for(let j=i+1;j<hotspotPositions.length;j++){
+      if(hotspotPositions[i].distanceTo(hotspotPositions[j]) < 0.55 && Math.random() < 0.06){
+        lineVerts.push(hotspotPositions[i].x,hotspotPositions[i].y,hotspotPositions[i].z);
+        lineVerts.push(hotspotPositions[j].x,hotspotPositions[j].y,hotspotPositions[j].z);
+      }
+    }
+  }
+  const lineGeo = new THREE.BufferGeometry();
+  lineGeo.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(lineVerts),3));
+  const lineMaterial = new THREE.LineBasicMaterial({ color:0x5FD3C4, transparent:true, opacity:0.22 });
+  const hotspotLines = new THREE.LineSegments(lineGeo, lineMaterial);
+  earthMesh.add(hotspotLines);
+
+  // ---- easter egg: the Observatory ----
+  const observatoryPos = latLongToVec3(51.5, -0.1, EARTH_R*1.03);
+  const observatoryMesh = new THREE.Mesh(
+    new THREE.SphereGeometry(0.045, 12, 12),
+    new THREE.MeshBasicMaterial({ color:0xE8B36C })
+  );
+  observatoryMesh.position.copy(observatoryPos);
+  earthMesh.add(observatoryMesh);
+
+  // ================= Camera journey =================
+  const tmpEarthPos = new THREE.Vector3();
+  function earthWorldPos(){ earthMesh.getWorldPosition(tmpEarthPos); return tmpEarthPos; }
+
+  const keyframes = [
+    { t:0.00, getPos:()=> new THREE.Vector3(0,22,72),                          getLook:()=> new THREE.Vector3(0,0,0) },
+    { t:0.20, getPos:()=> earthWorldPos().clone().add(new THREE.Vector3(9,3.4,12)),   getLook:()=> earthWorldPos() },
+    { t:0.40, getPos:()=> earthWorldPos().clone().add(new THREE.Vector3(0,1.6,5.4)),  getLook:()=> earthWorldPos() },
+    { t:0.60, getPos:()=> earthWorldPos().clone().add(new THREE.Vector3(-3.2,2.2,5)), getLook:()=> earthWorldPos() },
+    { t:0.80, getPos:()=> earthWorldPos().clone().add(new THREE.Vector3(2.6,1.2,5)),  getLook:()=> earthWorldPos() },
+    { t:1.00, getPos:()=> new THREE.Vector3(0,34,190),                         getLook:()=> new THREE.Vector3(0,0,0) },
+  ];
+
+  function smoothstep(a,b,x){ const t = Math.min(Math.max((x-a)/(b-a),0),1); return t*t*(3-2*t); }
+  function lerpVec(a,b,f){ return a.clone().lerp(b,f); }
+
+  function sampleJourney(t){
+    t = Math.min(Math.max(t,0),1);
+    let i=0;
+    while(i < keyframes.length-2 && t > keyframes[i+1].t) i++;
+    const k0 = keyframes[i], k1 = keyframes[i+1];
+    const local = (t - k0.t) / (k1.t - k0.t || 1);
+    const eased = smoothstep(0,1,local);
+    return {
+      pos: lerpVec(k0.getPos(), k1.getPos(), eased),
+      look: lerpVec(k0.getLook(), k1.getLook(), eased)
+    };
+  }
+
+  const smoothedPos = camera.position.clone();
+  const smoothedLook = new THREE.Vector3(0,0,0);
+  let scrollT = 0;
+  let journeyActive = false;
+  let mouseX = 0, mouseY = 0;
+
+  function getScrollT(){
+    const doc = document.documentElement;
+    const max = doc.scrollHeight - window.innerHeight;
+    return max>0 ? Math.min(Math.max(window.scrollY/max,0),1) : 0;
+  }
+
+  // ================= Panels reveal =================
+  const panels = Array.from(document.querySelectorAll('.panel'));
+  function updatePanels(){
+    const vh = window.innerHeight;
+    panels.forEach(p=>{
+      const rect = p.getBoundingClientRect();
+      const center = rect.top + rect.height/2;
+      const dist = Math.abs(center - vh/2);
+      const norm = Math.max(0, 1 - dist/(vh*0.62));
+      p.style.opacity = norm.toFixed(3);
+      p.style.transform = `translateY(${(1-norm)*24}px)`;
+    });
+    const hint = document.getElementById('scrollHint');
+    if(hint) hint.style.opacity = window.scrollY > 100 ? '0' : '1';
+  }
+
+  // ================= HUD nav =================
+  const navDots = Array.from(document.querySelectorAll('.nav-dot'));
+  const zoneEls = Array.from(document.querySelectorAll('.zone'));
+  const hudIndex = document.getElementById('hudIndex');
+  const scaleLabel = document.getElementById('scaleLabel');
+  const zoneMeta = [
+    {label:'SYSTEM', scale:'Cosmic'},
+    {label:'HOME', scale:'Planetary'},
+    {label:'LIFE', scale:'Biological'},
+    {label:'TIME', scale:'Historical'},
+    {label:'WHAT IF', scale:'Scenario'},
+    {label:'REFLECT', scale:'Cosmic'},
+  ];
+  navDots.forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      const i = parseInt(btn.dataset.i,10);
+      zoneEls[i].scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth' });
+    });
+  });
+  function updateNav(t){
+    const idx = Math.min(5, Math.round(t*5));
+    navDots.forEach((d,i)=> d.classList.toggle('active', i===idx));
+    hudIndex.textContent = zoneMeta[idx].label;
+    scaleLabel.textContent = zoneMeta[idx].scale;
+    const rd = rulerData[idx];
+    if(rd){
+      rulerValue.textContent = rd.value;
+      rulerCaption.textContent = rd.caption;
+      rulerMarker.style.left = rd.marker + '%';
+    }
+  }
+
+  document.getElementById('replayBtn').addEventListener('click', ()=>{
+    window.scrollTo({ top:0, behavior: reducedMotion ? 'auto' : 'smooth' });
+  });
+
+  // ================= Scenario controls (WHAT IF) =================
+  let severityTarget = 0;
+  let severityCurrent = 0;
+  const scenarioBtns = Array.from(document.querySelectorAll('.scenario-btn'));
+  const scenarioReadout = document.getElementById('scenarioReadout');
+  const readoutLabels = { '0':'PRESENT DAY', '0.35':'+1.5°C', '0.65':'+2°C', '1':'+3°C' };
+  scenarioBtns.forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      scenarioBtns.forEach(b=>b.classList.remove('active'));
+      btn.classList.add('active');
+      severityTarget = parseFloat(btn.dataset.severity);
+      scenarioReadout.textContent = 'CURRENT SCENARIO — ' + readoutLabels[btn.dataset.severity];
+      if(severityTarget === 1) unlockDiscovery('scenario3');
+    });
+  });
+
+  // ================= Time Machine (year slider) =================
+  const yearSlider = document.getElementById('yearSlider');
+  const yearReadout = document.getElementById('yearReadout');
+  const yearValues = [1980, 1990, 2000, 2010, 2020, 2026];
+  let yearTargetNorm = 1;
+  let yearCurrentNorm = 1;
+  let timeInteracted = false;
+  yearSlider.addEventListener('input', ()=>{
+    const yr = yearValues[parseInt(yearSlider.value,10)];
+    yearReadout.textContent = yr;
+    yearTargetNorm = (yr-1980)/(2026-1980);
+    if(!timeInteracted){ timeInteracted = true; unlockDiscovery('time-machine'); }
+  });
+
+  // ================= Ask Orrery (local knowledge-base chatbot) =================
+  const askToggle = document.getElementById('askToggle');
+  const askClose = document.getElementById('askClose');
+  const askPanel = document.getElementById('askPanel');
+  const askLog = document.getElementById('askLog');
+  const askForm = document.getElementById('askForm');
+  const askInput = document.getElementById('askInput');
+
+  function openAsk(){
+    askPanel.classList.add('open');
+    if(askLog.children.length === 0){
+      addBotLine("Hi — I'm a scripted guide built into this site, not a live AI. No API calls, so I always work. Ask me about the planets, Earth, Life, Time, What If, Pilot Mode, how this was built — or general space facts, like the Big Bang, black holes, or how big the universe actually is.");
+    }
+    setTimeout(()=> askInput.focus(), 200);
+  }
+  function closeAsk(){ askPanel.classList.remove('open'); }
+  askToggle.addEventListener('click', ()=>{
+    askPanel.classList.contains('open') ? closeAsk() : openAsk();
+  });
+  askClose.addEventListener('click', closeAsk);
+
+  function addUserLine(text){
+    const el = document.createElement('div');
+    el.className = 'ask-line user';
+    el.textContent = text;
+    askLog.appendChild(el);
+    requestAnimationFrame(()=> el.classList.add('show'));
+    askLog.scrollTop = askLog.scrollHeight;
+  }
+  function addBotLine(text){
+    const el = document.createElement('div');
+    el.className = 'ask-line';
+    el.textContent = text;
+    askLog.appendChild(el);
+    requestAnimationFrame(()=> el.classList.add('show'));
+    askLog.scrollTop = askLog.scrollHeight;
+  }
+  function showTyping(){
+    const el = document.createElement('div');
+    el.className = 'ask-line typing show';
+    el.innerHTML = '<span></span><span></span><span></span>';
+    askLog.appendChild(el);
+    askLog.scrollTop = askLog.scrollHeight;
+    return el;
+  }
+
+  // ---- knowledge base ----
+  const knowledgeBase = [
+    { kw:['what is orrery','about this','what is this','what is this site','purpose'],
+      a:"Orrery is a scroll-driven journey from deep space, through an orbiting solar system, into a living, procedurally-shaded Earth. It was built for the 3D Websites Hackathon — the goal was to make distance feel like intimacy. Its name comes from an old word for a mechanical model of the solar system." },
+    { kw:['tech','technology','stack','built with','how was this made','how is this built','three.js','threejs','webgl','shader'],
+      a:"Three.js + WebGL, with fully custom hand-written GLSL shaders for Earth (continents, day/night terminator, city lights, clouds, atmosphere) — no textures loaded from disk. Fraunces and Inter for type. It's one dependency-free HTML file, no build step, no external API calls." },
+    { kw:['who made','who built','creator','author','hackathon'],
+      a:"Built for the 3D Websites Hackathon, where the brief was creativity and immersion over technical complexity. Everything here — the shaders, the camera system, the chat you're using right now — runs client-side in this one file." },
+    { kw:['solar system','planets','mercury','venus','mars','jupiter','saturn','uranus','neptune'],
+      a:"Zone one is a full orbiting solar system — Sun, Saturn's rings and all. Hover a planet for a quick fact, click it and the camera flies in close with a dossier card (name, epithet, real distance from the Sun).", target:0 },
+    { kw:['sun','what is the sun','about the sun','sun facts','how hot is the sun'],
+      a:"The Sun is a G-type main-sequence star about 4.6 billion years old, holding 99.86% of the solar system's total mass. Its surface sits around 5,500°C, its core near 15 million°C, and light leaving it takes about 8 minutes to reach Earth. In Orrery its glow is just three layered, additive-blended spheres — an old trick that still holds up." },
+    { kw:['universe','cosmos','how big is the universe','age of the universe','how old is the universe'],
+      a:"The observable universe is about 13.8 billion years old and roughly 93 billion light-years across today — space itself has stretched since the oldest light we can see left its source. It's almost entirely empty; galaxies are faint, rare specks across an enormous dark volume." },
+    { kw:['big bang'],
+      a:"The Big Bang wasn't an explosion inside space — it was the beginning of space itself, expanding from an extremely hot, dense state about 13.8 billion years ago. Matter, energy, space, and time all trace back to it." },
+    { kw:['galaxy','milky way'],
+      a:"We live in the Milky Way, a barred spiral galaxy roughly 100,000 light-years across with somewhere between 100 and 400 billion stars. Our Sun takes about 230 million years to complete one full orbit around the galactic center." },
+    { kw:['moon','luna'],
+      a:"Earth's Moon likely formed about 4.5 billion years ago when a Mars-sized body struck the young Earth. It's tidally locked, so we only ever see one face of it, and it's drifting away from us at about 3.8cm a year." },
+    { kw:['black hole'],
+      a:"A black hole is a region where gravity is so strong that not even light can escape it. Our galaxy has a supermassive one at its center, called Sagittarius A*, roughly 4 million times the mass of the Sun." },
+    { kw:['light year','light-year'],
+      a:"A light-year is a distance, not a time — about 9.46 trillion kilometers, the distance light travels in one Earth year. It's the standard ruler for anything beyond our own solar system." },
+    { kw:['gravity'],
+      a:"Gravity is what keeps every planet in this scene in orbit — every mass pulls on every other mass. It's also why the Sun dominates this whole system: it alone holds 99.86% of the solar system's total mass." },
+    { kw:['star ','stars','how do stars form','life cycle of a star'],
+      a:"Stars are giant balls of plasma fusing hydrogen into helium in their cores. Our Sun will keep doing this for another ~5 billion years, then swell into a red giant and end as a white dwarf — it's not massive enough to become a black hole." },
+    { kw:['exoplanet','other planets around'],
+      a:"Astronomers have confirmed thousands of exoplanets — planets orbiting other stars — since the 1990s. None are depicted in Orrery; everything you're flying through here is our own solar system, stylized." },
+    { kw:['earth','home zone'],
+      a:"Earth is the technical centerpiece — no image texture at all. Its continents, oceans, day/night line, and faint city lights are generated live by a GLSL shader reacting to the sun's real position, plus the Time and What If controls. In real life: Earth is about 4.54 billion years old, spins once every 24 hours, orbits the Sun every 365.25 days, and its 23.5° axial tilt is what gives us seasons. Its atmosphere is roughly 78% nitrogen and 21% oxygen — it's the only place we know where that mix occurs naturally.", target:1 },
+    { kw:['life','biodiversity','hotspot','amazon','congo','coral'],
+      a:"The Life zone scatters glowing clusters over stylized biodiversity hotspots — Amazon, Congo Basin, Coral Triangle and more. It's clearly labeled illustrative, not live GBIF data, so nothing here can misrepresent itself as science.", target:2 },
+    { kw:['time','time machine','year','1980','2026','slider'],
+      a:"Drag the Time slider from 1980 to today and Earth's own shader responds — city lights get denser, colors warm slightly. It's a conceptual sketch of change, not measured climate data, and it's honestly labeled as such.", target:3 },
+    { kw:['what if','climate','scenario','warmer','1.5','2 degrees','3 degrees'],
+      a:"What If lets you pick +1.5°C, +2°C or +3°C and watch Earth respond in real time — oceans pale, land dries, the biodiversity network thins. It's explicitly a conceptual scenario, not a prediction.", target:4 },
+    { kw:['pilot','fly','wasd','free flight','free-flight','controls','fly around'],
+      a:"Click PILOT MODE in the HUD to leave the scripted path entirely: WASD to move, mouse to steer, Space/Shift for up and down, Esc to return. You can still click planets while flying." },
+    { kw:['field notes','discover','secret','easter egg','hidden'],
+      a:"There's a Field Notes log (bottom-left) that fills in as you explore — ten things to find, including the seven planets, one scenario, and one very well-hidden thing on Earth itself. I won't spoil where. Try the night side." },
+    { kw:['observatory'],
+      a:"All I'll say is: it's small, gold, and only visible on the side of Earth facing away from the sun. Happy hunting." },
+    { kw:['sound','music','audio'],
+      a:"There's a procedural ambient drone — two detuned oscillators through a lowpass filter, generated live with the Web Audio API, no audio files. It's off by default; toggle it bottom-right." },
+    { kw:['real data','is this real','accurate','science','fake','honest'],
+      a:"Every data-flavored thing here — the hotspots, the Time slider, What If — is explicitly labeled stylized or conceptual. Nothing claims to be live scientific data, on purpose: a broken API is worse than an honest illustration." },
+    { kw:['help','how do i','instructions','controls list','navigate'],
+      a:"Scroll to fly through the six zones. Use the dots on the left to jump between them. Click planets for detail, drag the Time slider, try What If, or hit PILOT MODE to fly free. This chat can explain any of it — just ask." },
+    { kw:['name','why orrery','meaning'],
+      a:"An orrery is a real, centuries-old word for a mechanical model that shows the planets orbiting the sun. Felt right for a site that's basically a living model of everything." },
+    { kw:['hello','hi ','hey','yo'],
+      a:"Hey! Ask me anything about this project — the tech, the zones, the controls, or the name." },
+    { kw:['thanks','thank you','cool','nice','awesome'],
+      a:"Glad you like it. Try Pilot Mode if you haven't yet — that's the one most people miss." },
+  ];
+
+  function matchKB(query){
+    const q = query.toLowerCase();
+    let best = null, bestScore = 0;
+    knowledgeBase.forEach(entry=>{
+      let score = 0;
+      entry.kw.forEach(k=>{ if(q.includes(k)) score += k.length; });
+      if(score > bestScore){ bestScore = score; best = entry; }
+    });
+    return best;
+  }
+
+  function handleQuestion(text){
+    addUserLine(text);
+    askInput.value = '';
+    const typingEl = showTyping();
+    setTimeout(()=>{
+      typingEl.remove();
+      const match = matchKB(text);
+      if(match){
+        addBotLine(match.a);
+        if(typeof match.target === 'number'){
+          setTimeout(()=> zoneEls[match.target].scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth' }), 400);
+        }
+      } else {
+        addBotLine("I don't have an answer for that yet, but I know this project inside out, plus general astronomy — try the planets, Earth, Life, Time, What If, Pilot Mode, the tech stack, or things like the Big Bang, black holes, the Moon, or how big the universe is.");
+      }
+    }, 500 + Math.random()*350);
+  }
+
+  askForm.addEventListener('submit', (e)=>{
+    e.preventDefault();
+    const text = askInput.value.trim();
+    if(!text) return;
+    handleQuestion(text);
+  });
+  document.querySelectorAll('.ask-suggestions .chip').forEach(chip=>{
+    chip.addEventListener('click', ()=> handleQuestion(chip.dataset.q));
+  });
+
+  // ================= Sound (procedural, Web Audio) =================
+  let audioCtx = null, oscA, oscB, lfo, mainGain, lfoGain, filter;
+  let soundOn = false;
+  const soundToggle = document.getElementById('soundToggle');
+  function startSound(){
+    try{
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      oscA = audioCtx.createOscillator(); oscA.type='sine'; oscA.frequency.value = 68;
+      oscB = audioCtx.createOscillator(); oscB.type='sine'; oscB.frequency.value = 101;
+      lfo = audioCtx.createOscillator(); lfo.type='sine'; lfo.frequency.value = 0.06;
+      lfoGain = audioCtx.createGain(); lfoGain.gain.value = 0.025;
+      mainGain = audioCtx.createGain();
+      filter = audioCtx.createBiquadFilter(); filter.type='lowpass'; filter.frequency.value = 500;
+      lfo.connect(lfoGain); lfoGain.connect(mainGain.gain);
+      oscA.connect(filter); oscB.connect(filter); filter.connect(mainGain); mainGain.connect(audioCtx.destination);
+      const now = audioCtx.currentTime;
+      mainGain.gain.setValueAtTime(0.0001, now);
+      mainGain.gain.linearRampToValueAtTime(0.05, now + 1.4);
+      oscA.start(); oscB.start(); lfo.start();
+      if(audioCtx.state === 'suspended'){ audioCtx.resume().catch(()=>{}); }
+    } catch(err){
+      soundOn = false;
+      soundToggle.textContent = 'SOUND · OFF';
+    }
+  }
+  function stopSound(){
+    if(!audioCtx) return;
+    const ctx = audioCtx;
+    const g = mainGain;
+    try{ g.gain.linearRampToValueAtTime(0.0001, ctx.currentTime + 0.6); }catch(e){}
+    setTimeout(()=>{ try{ ctx.close(); }catch(e){} }, 700);
+    audioCtx = null;
+  }
+  soundToggle.addEventListener('click', ()=>{
+    soundOn = !soundOn;
+    soundToggle.textContent = 'SOUND · ' + (soundOn ? 'ON' : 'OFF');
+    if(soundOn) startSound(); else stopSound();
+  });
+
+  // ================= Toast =================
+  const toast = document.getElementById('toast');
+  function showToast(msg){
+    toast.textContent = msg;
+    toast.classList.add('show');
+    setTimeout(()=> toast.classList.remove('show'), 3200);
+  }
+
+  // ================= Discoveries / Field Notes =================
+  const discoveryDefs = [
+    {id:'mercury', title:'Mercury', note:'The quick one, closest to the Sun.'},
+    {id:'venus', title:'Venus', note:"Earth's furnace-wrapped twin."},
+    {id:'mars', title:'Mars', note:'Rust, dust, and a giant volcano.'},
+    {id:'jupiter', title:'Jupiter', note:'A storm centuries in the making.'},
+    {id:'saturn', title:'Saturn', note:'Rings built from ice and rock.'},
+    {id:'uranus', title:'Uranus', note:'Spinning sideways through the dark.'},
+    {id:'neptune', title:'Neptune', note:'The fastest winds in the solar system.'},
+    {id:'observatory', title:'The Observatory', note:'A hidden light on the night side of Earth.'},
+    {id:'scenario3', title:'+3°C Scenario', note:'You looked the worst case in the eye.'},
+    {id:'time-machine', title:'Time Machine', note:'You reached across four decades in one scroll.'},
+  ];
+  const discoveries = new Set();
+  const fnPanel = document.getElementById('fnPanel');
+  const fnCount = document.getElementById('fnCount');
+  const fnToggle = document.getElementById('fnToggle');
+  function renderFieldNotes(){
+    fnPanel.innerHTML = discoveryDefs.map(d=>{
+      const unlocked = discoveries.has(d.id);
+      return '<div class="fn-item ' + (unlocked?'unlocked':'') + '"><span class="fn-title">' + (unlocked ? d.title : '???') + '</span>' + (unlocked ? ('<span class="fn-note">'+d.note+'</span>') : '') + '</div>';
+    }).join('');
+    fnCount.textContent = discoveries.size + '/' + discoveryDefs.length;
+  }
+  function unlockDiscovery(id){
+    if(discoveries.has(id)) return;
+    discoveries.add(id);
+    renderFieldNotes();
+    const def = discoveryDefs.find(d=>d.id===id);
+    if(def) showToast('✦ Discovered: ' + def.title);
+  }
+  renderFieldNotes();
+  fnToggle.addEventListener('click', ()=> fnPanel.classList.toggle('open'));
+
+  // ================= Scale ruler data =================
+  const rulerData = [
+    { value:'≈ 4.5 billion km', caption:'Width of the solar system shown here', marker:88 },
+    { value:'150,000,000 km', caption:'Earth to Sun', marker:35 },
+    { value:'40,075 km', caption:"Earth's circumference", marker:12 },
+    { value:'46 years', caption:'1980 → today, in one scroll', marker:20 },
+    { value:'+1.1°C', caption:'Global warming so far', marker:55 },
+    { value:'≈ 13.8 billion ly', caption:'Width of the observable universe', marker:97 },
+  ];
+  const rulerValue = document.getElementById('rulerValue');
+  const rulerCaption = document.getElementById('rulerCaption');
+  const rulerMarker = document.getElementById('rulerMarker');
+
+  // ================= Cursor ring =================
+  const pointerFine = window.matchMedia('(pointer: fine)').matches;
+  const cursorRing = document.getElementById('cursorRing');
+  if(pointerFine) document.body.classList.add('custom-cursor');
+
+  // ================= Planet raycasting: hover + click =================
+  const raycaster = new THREE.Raycaster();
+  const rcMouse = new THREE.Vector2();
+  const tooltip = document.getElementById('planetTooltip');
+  const ptName = document.getElementById('ptName');
+  const ptFact = document.getElementById('ptFact');
+  let focusedPlanet = null;
+
+  document.addEventListener('mousemove', (e)=>{
+    mouseX = (e.clientX/window.innerWidth - 0.5);
+    mouseY = (e.clientY/window.innerHeight - 0.5);
+
+    if(pointerFine){
+      cursorRing.style.left = e.clientX+'px';
+      cursorRing.style.top = e.clientY+'px';
+      cursorRing.classList.add('active');
+    }
+
+    let overInteractiveDom = !!e.target.closest('button, .chip, .nav-dot');
+
+    if(journeyActive && !pilotMode){
+      rcMouse.x = (e.clientX/window.innerWidth)*2-1;
+      rcMouse.y = -(e.clientY/window.innerHeight)*2+1;
+      raycaster.setFromCamera(rcMouse, camera);
+      const hits = raycaster.intersectObjects(clickableObjects, false);
+      if(hits.length){
+        const d = hits[0].object.userData;
+        ptName.textContent = d.name;
+        ptFact.textContent = d.fact;
+        tooltip.style.left = e.clientX+'px';
+        tooltip.style.top = e.clientY+'px';
+        tooltip.classList.add('show');
+        overInteractiveDom = true;
+      } else {
+        tooltip.classList.remove('show');
+      }
+    }
+    if(pointerFine) cursorRing.classList.toggle('hoverable', overInteractiveDom);
+  });
+
+  const tmpPlanetPos = new THREE.Vector3();
+  const infoCard = document.getElementById('infoCard');
+  const cardName = document.getElementById('cardName');
+  const cardEpithet = document.getElementById('cardEpithet');
+  const cardFact = document.getElementById('cardFact');
+  const cardDistance = document.getElementById('cardDistance');
+
+  function selectPlanet(mesh){
+    focusedPlanet = mesh;
+    const d = mesh.userData;
+    cardName.textContent = d.name;
+    cardEpithet.textContent = d.epithet;
+    cardFact.textContent = d.fact;
+    cardDistance.textContent = d.distance;
+    infoCard.classList.add('show');
+    tooltip.classList.remove('show');
+    unlockDiscovery(d.name.toLowerCase());
+  }
+  document.getElementById('cardClose').addEventListener('click', ()=>{
+    infoCard.classList.remove('show');
+  });
+  document.getElementById('cardReturn').addEventListener('click', ()=>{
+    infoCard.classList.remove('show');
+    focusedPlanet = null;
+  });
+
+  canvas.addEventListener('click', (e)=>{
+    if(!journeyActive || pilotMode) return;
+    rcMouse.x = (e.clientX/window.innerWidth)*2-1;
+    rcMouse.y = -(e.clientY/window.innerHeight)*2+1;
+    raycaster.setFromCamera(rcMouse, camera);
+
+    const obsHit = raycaster.intersectObject(observatoryMesh, false);
+    if(obsHit.length){ unlockDiscovery('observatory'); return; }
+
+    const hits = raycaster.intersectObjects(clickableObjects, false);
+    if(hits.length){ selectPlanet(hits[0].object); }
+  });
+
+  // ================= Pilot Mode (free flight) =================
+  let pilotMode = false;
+  let pilotBaseYaw = 0, pilotBasePitch = 0;
+  const pilotVelocity = new THREE.Vector3();
+  const pilotForward = new THREE.Vector3();
+  const pilotRight = new THREE.Vector3();
+  const pilotToggle = document.getElementById('pilotToggle');
+  const pilotHint = document.getElementById('pilotHint');
+  const keys = {};
+  window.addEventListener('keydown', (e)=>{
+    keys[e.code] = true;
+    if(e.code === 'Escape' && pilotMode) togglePilot(false);
+  });
+  window.addEventListener('keyup', (e)=>{ keys[e.code] = false; });
+
+  function togglePilot(on){
+    pilotMode = on;
+    pilotToggle.classList.toggle('active', on);
+    pilotHint.classList.toggle('show', on);
+    infoCard.classList.remove('show');
+    focusedPlanet = null;
+    tooltip.classList.remove('show');
+    if(on){
+      const e3 = new THREE.Euler().setFromQuaternion(camera.quaternion, 'YXZ');
+      pilotBaseYaw = e3.y; pilotBasePitch = e3.x;
+      pilotVelocity.set(0,0,0);
+    }
+  }
+  pilotToggle.addEventListener('click', ()=> togglePilot(!pilotMode));
+
+  function updatePilot(){
+    const yaw = pilotBaseYaw + mouseX*1.6;
+    const pitch = pilotBasePitch - mouseY*1.0;
+    camera.rotation.order = 'YXZ';
+    camera.rotation.set(pitch, yaw, 0);
+    pilotForward.set(0,0,-1).applyQuaternion(camera.quaternion);
+    pilotRight.set(1,0,0).applyQuaternion(camera.quaternion);
+    const accel = 0.06, drag = 0.88;
+    if(keys.KeyW) pilotVelocity.addScaledVector(pilotForward, accel);
+    if(keys.KeyS) pilotVelocity.addScaledVector(pilotForward, -accel);
+    if(keys.KeyD) pilotVelocity.addScaledVector(pilotRight, accel);
+    if(keys.KeyA) pilotVelocity.addScaledVector(pilotRight, -accel);
+    if(keys.Space) pilotVelocity.y += accel;
+    if(keys.ShiftLeft || keys.ShiftRight) pilotVelocity.y -= accel;
+    pilotVelocity.multiplyScalar(drag);
+    camera.position.add(pilotVelocity);
+    smoothedPos.copy(camera.position);
+  }
+
+  // ================= Journey trail =================
+  const TRAIL_MAX = 260;
+  const trailPositions = new Float32Array(TRAIL_MAX*3);
+  const trailGeo = new THREE.BufferGeometry();
+  trailGeo.setAttribute('position', new THREE.Float32BufferAttribute(trailPositions,3));
+  trailGeo.setDrawRange(0,0);
+  const trailMat = new THREE.LineBasicMaterial({ color:0xE8B36C, transparent:true, opacity:0.25, blending:THREE.AdditiveBlending });
+  const trailLine = new THREE.Line(trailGeo, trailMat);
+  scene.add(trailLine);
+  const trailPoints = [];
+  let trailTick = 0;
+
+  // ================= Gate / intro flight =================
+  document.getElementById('enterBtn').addEventListener('click', ()=>{
+    const gate = document.getElementById('gate');
+    gate.style.opacity = '0';
+    setTimeout(()=> gate.remove(), 1000);
+    document.getElementById('content').classList.add('visible');
+    document.getElementById('hud').classList.add('visible');
+    document.getElementById('askOrrery').classList.add('visible');
+    document.getElementById('fieldNotes').classList.add('visible');
+
+    const start = camera.position.clone();
+    const target = keyframes[0].getPos();
+    const startLook = new THREE.Vector3(0,0,0);
+    smoothedLook.copy(startLook);
+    const dur = reducedMotion ? 200 : 2600;
+    const t0 = performance.now();
+    function flyIn(now){
+      const f = Math.min((now-t0)/dur, 1);
+      const eased = 1 - Math.pow(1-f, 3);
+      camera.position.lerpVectors(start, target, eased);
+      camera.lookAt(0,0,0);
+      if(f < 1){ requestAnimationFrame(flyIn); }
+      else { smoothedPos.copy(target); journeyActive = true; }
+    }
+    requestAnimationFrame(flyIn);
+  });
+
+  // ================= Resize =================
+  window.addEventListener('resize', ()=>{
+    camera.aspect = window.innerWidth/window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+
+  window.addEventListener('scroll', ()=>{
+    scrollT = getScrollT();
+    updatePanels();
+    updateNav(scrollT);
+  }, { passive:true });
+
+  updatePanels();
+  updateNav(0);
+
+  // ================= Animate =================
+  const clock = new THREE.Clock();
+  const sunDirVec = new THREE.Vector3();
+
+  function animate(){
+    requestAnimationFrame(animate);
+    const t = clock.getElapsedTime();
+
+    sunCore.scale.setScalar(1 + Math.sin(t*1.2)*0.03);
+    sunGroup.rotation.y = t*0.02;
+
+    planetPivots.forEach(p=>{ p.pivot.rotation.y += 0.0016 * p.speed; });
+
+    earthPivot.rotation.y += reducedMotion ? 0 : 0.00035;
+    earthMesh.rotation.y += reducedMotion ? 0.0006 : 0.0026;
+    cloudUniforms.uTime.value = t;
+
+    sunDirVec.copy(earthWorldPos()).negate().normalize();
+    earthUniforms.uSunDir.value.copy(sunDirVec);
+
+    severityCurrent += (severityTarget - severityCurrent) * 0.035;
+    yearCurrentNorm += (yearTargetNorm - yearCurrentNorm) * 0.06;
+    const combinedSeverity = Math.min(1, severityCurrent + yearCurrentNorm*0.18);
+    earthUniforms.uSeverity.value = combinedSeverity;
+    earthUniforms.uLightsThreshold.value = 0.995 - yearCurrentNorm*0.045;
+    hotspotMaterial.opacity = 0.9 * (1 - combinedSeverity*0.65);
+    lineMaterial.opacity = 0.22 * (1 - combinedSeverity*0.8);
+
+    if(pilotMode){
+      updatePilot();
+    } else if(focusedPlanet){
+      const fpos = focusedPlanet.getWorldPosition(tmpPlanetPos);
+      const dir = camera.position.clone().sub(fpos).normalize();
+      const viewDist = focusedPlanet.userData.viewDist || 3;
+      const target = fpos.clone().add(dir.multiplyScalar(viewDist)).add(new THREE.Vector3(0, viewDist*0.15, 0));
+      smoothedPos.lerp(target, 0.06);
+      smoothedLook.lerp(fpos, 0.08);
+      camera.position.copy(smoothedPos);
+      camera.lookAt(smoothedLook);
+    } else if(journeyActive){
+      const sample = sampleJourney(scrollT);
+      smoothedPos.lerp(sample.pos, 0.07);
+      smoothedLook.lerp(sample.look, 0.07);
+      camera.position.set(
+        smoothedPos.x + mouseX*1.4,
+        smoothedPos.y - mouseY*0.9,
+        smoothedPos.z
+      );
+      camera.lookAt(smoothedLook);
+    }
+
+    trailTick++;
+    if(journeyActive && trailTick % 3 === 0){
+      trailPoints.push(camera.position.x, camera.position.y, camera.position.z);
+      if(trailPoints.length > TRAIL_MAX*3) trailPoints.splice(0, 3);
+      trailPositions.set(trailPoints, 0);
+      trailGeo.attributes.position.needsUpdate = true;
+      trailGeo.setDrawRange(0, trailPoints.length/3);
+    }
+
+    renderer.render(scene, camera);
+  }
+  animate();
+
+})();
+</script>
+</body>
+</html>
